@@ -69,3 +69,39 @@
 - fix: streams cancelled before the upstream's first byte run their terminal post-hooks
 - chore: brotli 1.2.8 and dependency updates
 - chore: upgraded Go to 1.27.4
+- feat: mcp - per-user tool discovery: pluggable discovery store, per-caller tools, prompts and resources on the gateway, per-caller connect tool, Refresh tools, and an explicit pending_verification flag
+- feat: mcp - serve MCP Apps tools and ui:// resources on the gateway, keep app-only tools away from models, and accept tools by their upstream names
+- feat: mcp - relay input_required to gateway callers, forward callers' declared capabilities upstream, and log rounds by round_trip_id and MCP Apps use
+- feat: mcp - dial boot MCP clients in the background
+- feat: anthropic - workload identity federation for Anthropic and Anthropic-based keys
+- feat: accept SOCKS5 global proxies, trust the global proxy's CA, and always verify targets through a proxy
+- feat: record caller IP and user email on LLM, MCP and relay logs; bring relay logging to LLM log parity
+- feat: count containers started by OpenAI and Azure code interpreter and hosted shell and by Anthropic code execution on `usage.tool_usage.container_sessions`, including under `previous_response_id` and `conversation`
+- feat: openai - keep `tool_usage.image_gen` on Responses output with the image tool's model, and support prompt cache breakpoint TTL
+- feat: gemini - treat the Interactions agent as the model on /genai_passthrough and name it on poll records
+- feat: schemas - raw response formats and raw request/response text rewriters so plugins can edit streamed and passthrough payloads
+- fix: anthropic - keep message-level cache_control on chat messages, and map prompt cache breakpoints to cache_control for Anthropic and Bedrock (thanks [@Atharva-Kanherkar](https://github.com/Atharva-Kanherkar)!)
+- fix: preserve explicitly reported zero token usage (thanks [@Constantine3](https://github.com/Constantine3)!)
+- fix: anthropic - Claude Haiku 5.x takes reasoning effort as adaptive thinking plus output_config.effort, drops sampling params, and Anthropic-based custom providers read their base provider's capabilities (thanks [@macdod](https://github.com/macdod)!)
+- fix: anthropic - Responses requests drop empty text blocks instead of failing with a 400 (thanks [@david-choi-querypie](https://github.com/david-choi-querypie)!)
+- fix: anthropic - preserve explicit web search and web fetch versions (thanks [@ykakade](https://github.com/ykakade)!)
+- fix: anthropic - keep source type on text documents with empty data; drop web_search and code_execution for Claude on Bedrock; run Codex's client tool search as the caller's own; replay invalid tool arguments as `{}`
+- fix: responses - merge re-declared additional tools instead of duplicating them after namespace flattening
+- fix: openai - keep content on Codex assistant messages with encrypted_content; keep the name on a function_call_output without call_id
+- fix: gemini - keep minted item ids under 64 characters and add ids to non-streamed reasoning items; bedrock mantle replay keeps them
+- fix: vllm and sglang - keep unsigned thinking blocks and replayed reasoning content; emit thinking deltas for raw reasoning_text events
+- fix: anthropic - streamed web_search blocks always carry the query
+- fix: bedrock - strip leaked DSML tags from DeepSeek V3.2; omit stopSequences for models that reject it
+- fix: databricks - strip the Anthropic-only safeguards param
+- fix: github copilot - serve tool search without the rejected beta header
+- fix: keep assistant text alongside tool calls when converting chat to Responses messages
+- fix: runware - poll the task when a sync request turns async
+- fix: multi-key providers - follow-up calls on a stored response, container or video find the key that created it; video list pages across every key
+- fix: routing rules fall back when the primary target returns 4xx
+- fix: run post-hooks for requests rejected before enqueue
+- fix: relays - match passthrough for headers and streams
+- fix: mcp - call upstream tools by exact name, keep tool error flags, log every code mode call in agent mode, apply tool_execution_timeout to code mode and in-process clients, and report the caller's deadline in timeout errors
+- fix: mcp - stop retrying permanent connect errors, refresh per-call credentials once on 401, keep failed enables unstable with the checker retrying, apply TLS/SSE/ping edits live, and check sooner after a failed reconnect
+- fix: mcp - return 400, 404 and 409 instead of 500 for client create, rename and reconnect mistakes
+- [fix]: support GLM-5.2+ for max reasoning effort and clamp GLM-5.3+ values to max/high/low on every OpenAI-dialect mount (medium→high, none/minimal→low, xhigh→max), mirroring Z.ai's Coding Plan coercion — the GLM-5.3 API errors on every other value [@is911](https://github.com/is911)
+- [feat]: add alibaba, kimi and zhipu providers — Alibaba Cloud Model Studio (Qwen/DashScope), Kimi (Moonshot AI) and Zhipu AI (GLM/Z.AI) — with default OpenAI-compatible mounts and optional Anthropic-compatible routing (per-key `use_anthropic_endpoints` through the shared Anthropic converters), per-vendor `reasoning_effort` shaping, and native Responses/embeddings where the vendor offers them. qwen3.8-max publishes `xhigh` as its top tier on the OpenAI-compatible mount (vendor enum: none/minimal/low/medium/high/xhigh), so the gateway forwards `xhigh` verbatim and clamps `max`→`xhigh` instead of forwarding a value the vendor 400'd until ~2026-08-22. On the Anthropic-compatible mounts the gateway now clamps `output_config.effort` per model family instead of the blanket `max`→`xhigh` for alibaba (the mount's own API page documents no effort field; live-verified it validates the value against its per-model chat-completions enum instead of mapping it server-side — per-model matrix from the Model Studio model-page docs supplied 2026-08-23: qwen3.8-max keeps the `max`→`xhigh` clamp; glm-5.3+ takes `max`/`high`/`low` with `xhigh`→`max`, `medium`→`high`, `minimal`/`none`→`low`; glm-5.2/5.1/5 and non-dated deepseek-v4-pro/flash take `high`/`max` with `xhigh`→`max`, `low`/`medium`/`minimal`/`none`→`high` (`low` is out of this family's enum, so the mildest tiers collapse onto the mildest valid value); the dated snapshots deepseek-v4-pro-0813/deepseek-v4-flash-0731 take `max`/`high`/`low` with `xhigh`/`medium`→`high`, `minimal`/`none`→`low`), sends the effort alone without a synthesized `thinking` field when one is set (Model Studio rejects `reasoning_effort` and `thinking_budget` together and engages thinking itself), and derives the mount base URL idempotently for all three vendors so a `base_url` already pointing at the Anthropic mount is used as-is instead of doubling the suffix — the path-rewriting suffix rules only apply on each vendor's own hosts (`*.aliyuncs.com`, `api.z.ai`/`open.bigmodel.cn`, and Kimi's kimi/moonshot hosts), so a custom or proxied base URL keeps its configured path and only gets the mount suffix appended [@is911](https://github.com/is911)
