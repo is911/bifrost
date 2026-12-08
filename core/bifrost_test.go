@@ -22,7 +22,6 @@ import (
 	"github.com/maximhq/bifrost/core/internal/memtest"
 	"github.com/maximhq/bifrost/core/keyselectors"
 	"github.com/maximhq/bifrost/core/mcp"
-	kimi "github.com/maximhq/bifrost/core/providers/kimi"
 	mistralprovider "github.com/maximhq/bifrost/core/providers/mistral"
 	openai "github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -705,8 +704,8 @@ func TestCreateBaseProvider_CustomTypesafeBase(t *testing.T) {
 // stored custom provider whose name has since become a standard provider: the
 // stored CustomProviderConfig wins, so the provider keeps its keys and settings
 // and is built on its declared base (openai) instead of being converted into the
-// native kimi provider. A stock kimi config (no CustomProviderConfig) still
-// builds the native provider.
+// native kimi provider. A stock kimi config (no CustomProviderConfig) is
+// rejected as unsupported, since kimi is not a standard provider here.
 func TestCreateBaseProvider_CustomKimiNameStaysCustom(t *testing.T) {
 	bifrost := &Bifrost{logger: NewDefaultLogger(schemas.LogLevelError)}
 	network := schemas.NetworkConfig{BaseURL: "http://127.0.0.1:1", DefaultRequestTimeoutInSeconds: 1}
@@ -731,12 +730,10 @@ func TestCreateBaseProvider_CustomKimiNameStaysCustom(t *testing.T) {
 		t.Fatalf("custom provider must answer to its stored name %q, got %q", schemas.Kimi, got)
 	}
 
-	native, err := bifrost.createBaseProvider(schemas.Kimi, &schemas.ProviderConfig{NetworkConfig: network})
-	if err != nil {
-		t.Fatalf("stock kimi must build the native provider: %v", err)
-	}
-	if _, ok := native.(*kimi.KimiProvider); !ok {
-		t.Fatalf("stock kimi must build the native provider, got %T", native)
+	// kimi is deliberately not a standard provider (production stores it as a
+	// custom provider), so a stock kimi config must not build a native provider.
+	if _, err := bifrost.createBaseProvider(schemas.Kimi, &schemas.ProviderConfig{NetworkConfig: network}); err == nil || !strings.Contains(err.Error(), "unsupported provider") {
+		t.Fatalf("stock kimi must be rejected as unsupported, got err=%v", err)
 	}
 }
 
