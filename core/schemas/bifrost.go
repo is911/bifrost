@@ -159,7 +159,6 @@ var StandardProviders = []ModelProvider{
 	Soniox,
 	CoreWeaveForge,
 	Alibaba,
-	Kimi,
 	Zhipu,
 }
 
