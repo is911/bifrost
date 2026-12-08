@@ -166,7 +166,6 @@
                   "providers/supported-providers/groq",
                   "providers/supported-providers/huggingface",
                   "providers/supported-providers/kimchi",
-                  "providers/supported-providers/kimi",
                   "providers/supported-providers/machgen",
                   "providers/supported-providers/minimax",
                   "providers/supported-providers/mistral",
