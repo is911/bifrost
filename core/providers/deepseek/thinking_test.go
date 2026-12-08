@@ -465,6 +465,57 @@ func TestChatCompletion_OpenAIEndpointPreservesExplicitReasoningControls(t *test
 	}
 }
 
+// TestDeepSeekOpenAIEndpoint_ForwardsUltraEffort pins that "ultra", which DeepSeek
+// documents as an alias for max, reaches the upstream unchanged from both Chat
+// Completions and the Responses fallback.
+func TestDeepSeekOpenAIEndpoint_ForwardsUltraEffort(t *testing.T) {
+	t.Parallel()
+
+	var efforts []any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		efforts = append(efforts, body["reasoning_effort"])
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, newOpenAIChatResponse())
+	}))
+	defer server.Close()
+
+	provider, err := newTestDeepSeekProvider(server.URL)
+	if err != nil {
+		t.Fatalf("NewDeepSeekProvider: %v", err)
+	}
+	ctx := schemas.NewBifrostContext(context.Background(), schemas.NoDeadline)
+	key := schemas.Key{Value: schemas.SecretVar{Val: "test-api-key"}}
+	prompt := "hi"
+
+	if _, bifrostErr := provider.ChatCompletion(ctx, key, &schemas.BifrostChatRequest{
+		Provider: schemas.DeepSeek,
+		Model:    "deepseek-flash",
+		Input:    []schemas.ChatMessage{{Role: schemas.ChatMessageRoleUser, Content: &schemas.ChatMessageContent{ContentStr: &prompt}}},
+		Params:   &schemas.ChatParameters{Reasoning: &schemas.ChatReasoning{Effort: schemas.Ptr("ultra")}},
+	}); bifrostErr != nil {
+		t.Fatalf("ChatCompletion: %v", bifrostErr.Error.Message)
+	}
+	if _, bifrostErr := provider.Responses(ctx, key, &schemas.BifrostResponsesRequest{
+		Provider: schemas.DeepSeek,
+		Model:    "deepseek-flash",
+		Input: []schemas.ResponsesMessage{{
+			Role:    schemas.Ptr(schemas.ResponsesInputMessageRoleUser),
+			Content: &schemas.ResponsesMessageContent{ContentStr: &prompt},
+		}},
+		Params: &schemas.ResponsesParameters{Reasoning: &schemas.ResponsesParametersReasoning{Effort: schemas.Ptr("ultra")}},
+	}); bifrostErr != nil {
+		t.Fatalf("Responses: %v", bifrostErr.Error.Message)
+	}
+
+	if len(efforts) != 2 || efforts[0] != "ultra" || efforts[1] != "ultra" {
+		t.Errorf("upstream reasoning_effort = %v, want [ultra ultra]", efforts)
+	}
+}
+
 func TestChatCompletion_OpenAIEndpointRejectsUnsupportedReasoningEffort(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -493,7 +544,7 @@ func TestChatCompletion_OpenAIEndpointRejectsUnsupportedReasoningEffort(t *testi
 	if bifrostErr.StatusCode == nil || *bifrostErr.StatusCode != http.StatusBadRequest {
 		t.Errorf("StatusCode = %v, want 400", bifrostErr.StatusCode)
 	}
-	const want = `unsupported reasoning_effort "extreme" for DeepSeek; supported values are none, minimal, low, medium, high, xhigh, max`
+	const want = `unsupported reasoning_effort "extreme" for DeepSeek; supported values are none, minimal, low, medium, high, xhigh, max, ultra`
 	if got := bifrostErr.Error.Message; got != want {
 		t.Errorf("message = %q, want %q", got, want)
 	}

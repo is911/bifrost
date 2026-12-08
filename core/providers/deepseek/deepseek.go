@@ -105,9 +105,10 @@ func applyDeepSeekThinkingCompatibility(request *schemas.BifrostChatRequest) *sc
 }
 
 // validateDeepSeekReasoningEffort enforces DeepSeek's documented effort set before
-// egress. The API accepts none, minimal, low, medium, high, xhigh and max; minimal,
-// medium and xhigh are compatibility aliases that DeepSeek maps itself. Preserving
-// these values avoids a silent local clamp (notably max -> high/xhigh).
+// egress. The API accepts none, minimal, low, medium, high, xhigh, max and ultra;
+// minimal, medium, xhigh and ultra are compatibility aliases that DeepSeek maps
+// itself. Preserving these values avoids a silent local clamp (notably
+// max -> high/xhigh).
 func validateDeepSeekReasoningEffort(request *schemas.BifrostChatRequest) *schemas.BifrostError {
 	if request == nil || request.Params == nil || request.Params.Reasoning == nil || request.Params.Reasoning.Effort == nil {
 		return nil
@@ -117,10 +118,10 @@ func validateDeepSeekReasoningEffort(request *schemas.BifrostChatRequest) *schem
 	case schemas.ReasoningEffortNone, schemas.ReasoningEffortMinimal,
 		schemas.ReasoningEffortLow, schemas.ReasoningEffortMedium,
 		schemas.ReasoningEffortHigh, schemas.ReasoningEffortXHigh,
-		schemas.ReasoningEffortMax:
+		schemas.ReasoningEffortMax, "ultra":
 		return nil
 	default:
-		return providerUtils.NewBifrostBadRequestError(fmt.Sprintf("unsupported reasoning_effort %q for DeepSeek; supported values are none, minimal, low, medium, high, xhigh, max", effort))
+		return providerUtils.NewBifrostBadRequestError(fmt.Sprintf("unsupported reasoning_effort %q for DeepSeek; supported values are none, minimal, low, medium, high, xhigh, max, ultra", effort))
 	}
 }
 

@@ -237,6 +237,8 @@ func TestChatCompletion_AnthropicEndpointForwardsEffort(t *testing.T) {
 	}{
 		{"max", "max", "max", "deepseek-v4-flash"},
 		{"high", "high", "high", "deepseek-v4-pro"},
+		// DeepSeek maps ultra to max itself, so it forwards unchanged.
+		{"ultra", "ultra", "ultra", "deepseek-flash"},
 		// minimal is remapped to low before it reaches output_config
 		// (MapBifrostEffortToAnthropic); low is a documented DeepSeek tier.
 		{"minimal_maps_to_low", "minimal", "low", "deepseek-v4-flash"},
