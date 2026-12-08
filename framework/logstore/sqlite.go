@@ -25,6 +25,10 @@ const sqliteBusyTimeoutMs = 60000
 // sqliteJournalSizeLimit is the size logs.db-wal is cut back to after a checkpoint resets it.
 const sqliteJournalSizeLimit = 64 << 20
 
+// sqliteAutoVacuumMaxBytes is the largest existing database initSQLiteAutoVacuum
+// converts with a VACUUM at startup.
+var sqliteAutoVacuumMaxBytes int64 = 2 << 30
+
 // sqliteDSN is the connection string every pooled connection opens with.
 // Anything set here runs on each new connection, so it must be cheap and must
 // not need a write lock; one-time database settings belong in
@@ -37,11 +41,13 @@ func sqliteDSN(path string, busyTimeoutMs int) string {
 // initSQLiteAutoVacuum makes sure logs.db runs with auto_vacuum=INCREMENTAL so
 // freed pages can go back to the OS through ReclaimSpace. It runs once, on a
 // dedicated connection, before migrations. An empty file only needs the pragma.
-// An existing file in the default NONE mode is converted with a one-off VACUUM,
-// which rewrites the file and needs free disk space about the size of the
-// database; if that fails the file keeps its mode and the next start retries. A
-// file already in FULL or INCREMENTAL mode is left alone. Cancelling ctx stops
-// the VACUUM and returns the context error.
+// An existing file in the default NONE mode, no larger than
+// sqliteAutoVacuumMaxBytes, is converted with a one-off VACUUM; if that fails the
+// file keeps its mode and the next start retries. A larger file also keeps its
+// mode: VACUUM writes a full copy and then rewrites the original through the WAL,
+// so it needs up to twice the file in free disk and holds up startup while it
+// runs. A file already in FULL or INCREMENTAL mode is left alone. Cancelling ctx
+// stops the VACUUM and returns the context error.
 func initSQLiteAutoVacuum(ctx context.Context, path string, logger schemas.Logger) error {
 	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{Logger: gormlogger.Discard})
 	if err != nil {
@@ -70,6 +76,14 @@ func initSQLiteAutoVacuum(ctx context.Context, path string, logger schemas.Logge
 		return err
 	}
 	if mode != 0 {
+		return nil
+	}
+	var pageSize int64
+	if err := db.Raw("PRAGMA page_size").Scan(&pageSize).Error; err != nil {
+		return err
+	}
+	if size := pages * pageSize; size > sqliteAutoVacuumMaxBytes {
+		logger.Warn("logs.db is %d MiB, over the %d MiB limit for converting it to auto_vacuum=incremental at startup; leaving it unchanged, so retention will not shrink the file. To convert it, stop Bifrost, free at least twice the database size on its disk and run: sqlite3 %s 'PRAGMA auto_vacuum=INCREMENTAL; VACUUM;'", size>>20, sqliteAutoVacuumMaxBytes>>20, path)
 		return nil
 	}
 	logger.Info("migrating logs.db to auto_vacuum=incremental with a one-off VACUUM (%d pages); this can take a while on a large database and needs free disk space about its size", pages)
