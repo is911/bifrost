@@ -97,6 +97,9 @@ const (
 	Kimchi         ModelProvider = "kimchi"
 	Soniox         ModelProvider = "soniox"
 	CoreWeaveForge ModelProvider = "coreweave_forge"
+	Alibaba        ModelProvider = "alibaba"
+	Kimi           ModelProvider = "kimi"
+	Zhipu          ModelProvider = "zhipu"
 )
 
 // SupportedBaseProviders is the list of base providers allowed for custom providers.
@@ -155,6 +158,9 @@ var StandardProviders = []ModelProvider{
 	Kimchi,
 	Soniox,
 	CoreWeaveForge,
+	Alibaba,
+	Kimi,
+	Zhipu,
 }
 
 // RequestType represents the type of request being made to a provider.
