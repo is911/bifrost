@@ -2027,7 +2027,7 @@ export function ApiKeyFormFragment({ control, providerName, baseProviderType, pr
 									<FormLabel htmlFor="use-anthropic-endpoints-alias-override-switch">{t("providers.keys.useAnthropicEndpoints")}</FormLabel>
 									<FormDescription>
 										{isZhipuGeneralAPIBaseURL
-											? "Requires a GLM Coding Plan base URL (…/api/coding/paas/v4). The Anthropic-compatible endpoint rejects General API keys."
+											? t("providers.keys.useAnthropicEndpointsCodingPlanRequired")
 											: t("providers.keys.useAnthropicEndpointsHelp")}
 									</FormDescription>
 								</div>
