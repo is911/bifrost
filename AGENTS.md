@@ -2,6 +2,23 @@
 
 > Context for AI agents (Claude Code, Copilot, Cursor, etc.) working on this codebase. Read this fully before making changes.
 
+## This is a fork: read this first
+
+This repository is a fork of `maximhq/bifrost` that runs in production. Everything below this section is upstream's; where it disagrees with this section, this section wins.
+
+- **A push to `dev` deploys production.** Ask first. Only a push that changes nothing but root `*.md` files, `docs/` and `fork/` does not.
+- **Do not reconstruct the setup from `git log`.** [FORK.md](FORK.md) says what differs and why, [DOKPLOY.md](DOKPLOY.md) how it deploys and rolls back. Upstream's CI workflows are disabled here on purpose.
+- **To update to a newer upstream:** run `fork/update.sh` in the background (about 15 minutes), trial-boot the result (DOKPLOY.md), then `fork/update.sh ship`. The script picks the release, rebases, builds, tests and says which failures upstream has too. Do none of that by hand.
+- **Keep the next rebase clean.** Never run `make fmt`, or `gofmt -w` on an upstream file: many are unformatted upstream. Put new code in its own file, never append to the end of an upstream file or harness, and leave upstream changelogs alone.
+- **`feat(providers)` and `fix(deepseek)` are also upstream pull request #6054.** Keep fork-only things out of them, change them on `dev`, and rebuild the pull request branch from them (FORK.md). Never commit to that branch directly.
+- **Time sinks to skip:**
+  - `transports` compiles only if its embedded dashboard folder has a file: `mkdir -p transports/bifrost-http/ui && touch transports/bifrost-http/ui/.tmp`.
+  - `npm run typecheck` fails on a fresh checkout until `npx vite build` has generated `ui/app/routeTree.gen.ts`.
+  - The gateway handler tests take about 9 minutes, close to Go's 10-minute limit: pass `-timeout 30m`.
+  - Some tests fail on untouched upstream. Run a failing test there before treating it as yours.
+
+---
+
 ## What is Bifrost?
 
 Bifrost is a high-performance AI gateway that unifies 20+ LLM providers behind a single OpenAI-compatible API with ~11µs overhead at 5,000 RPS. It also serves as an MCP (Model Context Protocol) gateway, turning static chat models into tool-calling agents.
