@@ -202,6 +202,42 @@ func TestSQLiteAutoVacuum_LegacyDatabaseIsMigrated(t *testing.T) {
 	require.Less(t, dbFileSize(t, store, path), peak/5)
 }
 
+// TestSQLiteAutoVacuum_LargeDatabaseIsLeftAlone pins that a NONE database over
+// the startup limit is opened without a VACUUM: it keeps its mode and data, and
+// ReclaimSpace skips it.
+func TestSQLiteAutoVacuum_LargeDatabaseIsLeftAlone(t *testing.T) {
+	previous := sqliteAutoVacuumMaxBytes
+	sqliteAutoVacuumMaxBytes = 4096
+	t.Cleanup(func() { sqliteAutoVacuumMaxBytes = previous })
+
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "logs.db")
+	legacy, err := gorm.Open(sqlite.Open(path))
+	require.NoError(t, err)
+	require.NoError(t, legacy.Exec("CREATE TABLE legacy_marker (id INTEGER)").Error)
+	require.NoError(t, legacy.Exec("INSERT INTO legacy_marker VALUES (42)").Error)
+	sqlDB, err := legacy.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	store, err := newSqliteLogStore(ctx, &SQLiteConfig{Path: path}, testLogger{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = store.Close(ctx) })
+
+	var mode int
+	require.NoError(t, store.db.Raw("PRAGMA auto_vacuum").Scan(&mode).Error)
+	require.Zero(t, mode, "a database over the limit must not be vacuumed at startup")
+	var marker int
+	require.NoError(t, store.db.Raw("SELECT id FROM legacy_marker").Scan(&marker).Error)
+	require.Equal(t, 42, marker)
+
+	seedExpiredLogs(t, store, 2000, 10)
+	drainRetention(t, store)
+	released, err := store.ReclaimSpace(ctx, 500)
+	require.NoError(t, err)
+	require.Zero(t, released)
+}
+
 // TestSQLiteAutoVacuum_CancelledContextStopsMigration pins that the one-off
 // VACUUM of a legacy file follows the constructor context: a cancelled start
 // returns the context error and leaves the file in NONE mode for the next start.

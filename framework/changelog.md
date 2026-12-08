@@ -25,3 +25,4 @@
 - fix: jobaccounting - Seedance video settlements record output tokens
 - fix: openapimcp - every tool argument gets a name clients accept
 - chore: upgraded Go to 1.27.4 and core to v1.16.0
+- fix: sqlite log store - an existing logs.db over 2 GiB keeps auto_vacuum=NONE instead of being converted by a VACUUM at startup, which needs up to twice the file in free disk and holds up boot
