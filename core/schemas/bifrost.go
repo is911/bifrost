@@ -155,7 +155,6 @@ var StandardProviders = []ModelProvider{
 	Kimchi,
 	Soniox,
 	Alibaba,
-	Kimi,
 	Zhipu,
 }
 

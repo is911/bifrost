@@ -1087,9 +1087,6 @@
         "alibaba": {
           "$ref": "#/$defs/provider_with_alibaba_config"
         },
-        "kimi": {
-          "$ref": "#/$defs/provider_with_kimi_config"
-        },
         "zhipu": {
           "$ref": "#/$defs/provider_with_zhipu_config"
         }
@@ -16875,7 +16872,6 @@
             "cloudflare",
             "typesafe",
             "alibaba",
-            "kimi",
             "zhipu"
           ],
           "description": "Base provider type to extend"
