@@ -15,6 +15,7 @@ Each row is one commit on top of upstream (`git log --oneline upstream/dev..dev`
 | `fix(deepseek)` | the caller's reasoning controls reach DeepSeek on both APIs, `ultra` included | upstream does the same |
 | `fork(kimi)` | `kimi` is not a built-in provider here | production no longer has a custom `kimi` provider (below) |
 | `fork(logstore)` | no startup `VACUUM` of a `logs.db` over 2 GiB | upstream stops rewriting large databases at boot |
+| `fork(zto)` | [Zto ChatGPT plan passthrough](fork/zto-chatgpt.md) with virtual keys and usage telemetry | upstream supports this plan flow and Zto can use its route |
 
 To tell whether upstream has made a commit obsolete, run that commit's behaviour tests on
 untouched upstream.

@@ -3930,6 +3930,13 @@ func (g *GenericRouter) handlePassthrough(ctx *fasthttp.RequestCtx) {
 	}
 
 	bifrostCtx, cancel := lib.ConvertToBifrostContext(ctx, g.handlerStore)
+	if cfg.UpstreamURL == ztoPlanHost {
+		if failure := prepareZtoPlan(ctx, bifrostCtx, callerAuth, safeHeaders, resolvedModel, bodyStream); failure != nil {
+			defer cancel()
+			g.sendError(ctx, bifrostCtx, passthroughErr, failure)
+			return
+		}
+	}
 	applyPassthroughCallerAuth(bifrostCtx, safeHeaders, provider, callerAuth, cfg.UpstreamURL)
 	if cfg.ModelFreePath != nil && cfg.ModelFreePath(string(ctx.Method()), path) {
 		bifrostCtx.SetValue(schemas.BifrostContextKeySkipModelCheck, true)
