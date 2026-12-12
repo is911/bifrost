@@ -140237,6 +140237,98 @@
       ]
     },
     {
+      "name": "451. OpenAI Zto ChatGPT plan",
+      "description": "The user must authorize plan use in Zto. An API key alone cannot use either route.",
+      "item": [
+        {
+          "name": "451.1 [EXPECT-401] OpenAI Zto ChatGPT plan models refuses an API key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer sk-invalid-fixture"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/zto_chatgpt/v1/models",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zto_chatgpt",
+                "v1",
+                "models"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Zto requires ChatGPT sign-in', function () {",
+                  "  pm.expect(pm.response.code, pm.response.text()).to.equal(401);",
+                  "  pm.expect(pm.response.text()).to.include('Zto requires a ChatGPT plan credential');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "451.2 [EXPECT-401] OpenAI Zto ChatGPT plan responses refuses an API key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer sk-invalid-fixture"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/zto_chatgpt/v1/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zto_chatgpt",
+                "v1",
+                "responses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"model\":\"gpt-6.2-sol\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Zto requires ChatGPT sign-in', function () {",
+                  "  pm.expect(pm.response.code, pm.response.text()).to.equal(401);",
+                  "  pm.expect(pm.response.text()).to.include('Zto requires a ChatGPT plan credential');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "58. Alibaba Model Studio takes an effort without thinking on raw passthrough (alibaba-raw-effort) (PR #6054) [SERIAL]",
       "description": "Claude Code's own Messages body is forwarded as it is to a custom anthropic-type provider. Pointed at Model Studio's Anthropic mount, that body can carry thinking.budget_tokens beside output_config.effort, which the mount rejects together (\"'reasoning_effort' and 'thinking_budget' cannot be set simultaneously\"), so the gateway sends the effort alone. The built-in alibaba provider converts these requests instead, hence the custom provider the setup creates. Needs ALIBABA_API_KEY in the gateway's environment. alibabaAnthropicBaseUrl overrides the mount (default: the international endpoint).",
       "item": [
