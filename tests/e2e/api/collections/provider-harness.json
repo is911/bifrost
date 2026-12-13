@@ -140203,6 +140203,59 @@
               }
             }
           ]
+        },
+        {
+          "name": "451.3 [EXPECT-400] OpenAI Zto ChatGPT plan rejects invalid cache affinity mode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer fixture"
+              },
+              {
+                "key": "x-bf-vk",
+                "value": "sk-bf-test"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Zto-Cache-Affinity",
+                "value": "invalid"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/zto_chatgpt/v1/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zto_chatgpt",
+                "v1",
+                "responses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"model\":\"gpt-6.3-astra\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"store\":false,\"stream\":true,\"prompt_cache_key\":\"zto-0123456789abcdef0123456789abcdef\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid cache affinity mode is rejected locally', function () {",
+                  "  pm.expect(pm.response.code, pm.response.text()).to.equal(400);",
+                  "  pm.expect(pm.response.text()).to.include('invalid Zto cache affinity mode');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
