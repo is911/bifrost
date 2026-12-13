@@ -59,13 +59,16 @@ func prepareZtoPlan(ctx *fasthttp.RequestCtx, bf *schemas.BifrostContext, auth s
 			return newBifrostErrorWithCode(nil, "Zto requires a native model, input array, stream=true and store=false", fasthttp.StatusBadRequest)
 		}
 	}
-	// Bifrost already captured the session and governance context. Only the
-	// user's plan grant and the protocol headers need to reach OpenAI.
+	// The session and governance context has already been captured.
+	// Build the upstream header set independently of the caller's headers.
 	clear(headers)
 	headers["authorization"] = auth
 	headers["content-type"] = "application/json"
 	if ctx.IsPost() {
 		headers["accept"] = "text/event-stream"
+		if !setZtoPlanAffinity(ctx, headers) {
+			return newBifrostErrorWithCode(nil, "invalid Zto cache affinity mode", fasthttp.StatusBadRequest)
+		}
 	}
 	bf.SetValue(schemas.BifrostContextKeySkipKeySelection, true)
 	return nil

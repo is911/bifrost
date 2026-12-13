@@ -22,3 +22,18 @@ Keep the upstream fixed. Avoid routing rules that replace the model or credentia
 The mount accepts only `GET /v1/models` and streaming `POST /v1/responses` with
 `store: false`. The latter controls OpenAI response storage. Bifrost's own logging
 settings still apply to prompts, tool data and responses.
+
+## Prompt cache routing
+
+For streaming responses, Zto supplies a `prompt_cache_key` in the request body.
+The gateway also sends it as the upstream `session-id` when it matches Zto's
+default format (`zto-` and 32 lowercase hexadecimal digits). The original
+`X-Session-Id` stays in Bifrost telemetry. Arbitrary caller headers and keys
+in other formats are never copied into upstream session headers.
+
+The optional `X-Zto-Cache-Affinity` request header selects the behavior.
+`session` is the default. `off` omits upstream session headers, while `thread`
+also sets `thread-id` and `x-client-request-id` to the same pseudonymous value.
+An unknown mode or duplicate mode header returns HTTP 400. The gateway strips
+the control header. All modes preserve the request body. Measure actual reuse
+from `usage.input_tokens_details.cached_tokens` on completed responses.

@@ -3,9 +3,11 @@ package integrations
 import (
 	"context"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +37,7 @@ func TestZtoPlanRoutes(t *testing.T) {
 		{"POST", "/responses", "Bearer sk-test", "sk-bf-test", planBody, "", 401},
 		{"POST", "/responses", "", "sk-bf-test", planBody, "", 401},
 		{"POST", "/responses", "Bearer grant", "", planBody, "", 401},
+		{"POST", "/responses", "Bearer fixture", "sk-bf-test", planBody, "X-Zto-Cache-Affinity", 400},
 		{"POST", "/responses", "Bearer grant", "sk-bf-test", planBody, "x-bf-direct-key", 400},
 		{"POST", "/responses", "Bearer grant", "sk-bf-test", planBody, "x-model-provider", 400},
 		{"POST", "/responses", "Bearer grant", "sk-bf-test", planBody, "x-http-method-override", 400},
@@ -81,6 +84,79 @@ func TestZtoPlanRoutes(t *testing.T) {
 	}
 }
 
+const ztoTestCacheKey = "zto-0123456789abcdef0123456789abcdef"
+
+func TestZtoPlanCacheAffinity(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, key, session string
+		thread, invalid          bool
+	}{
+		{"default", "", ztoTestCacheKey, ztoTestCacheKey, false, false},
+		{"control", "off", ztoTestCacheKey, "", false, false},
+		{"session", "session", ztoTestCacheKey, ztoTestCacheKey, false, false},
+		{"thread", "thread", ztoTestCacheKey, ztoTestCacheKey, true, false},
+		{"custom key", "", "operator-value", "", false, false},
+		{"different session", "", "zto-fedcba9876543210fedcba9876543210", "zto-fedcba9876543210fedcba9876543210", false, false},
+		{"unsafe key", "thread", "zto-0123456789abcdef0123456789abcd\\r\\n", "", false, false},
+		{"invalid mode", "unknown", ztoTestCacheKey, "", false, true},
+		{"duplicate mode", "duplicate", ztoTestCacheKey, "", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var ctx fasthttp.RequestCtx
+			ctx.Request.Header.SetMethod("POST")
+			ctx.Request.Header.Set("Authorization", "Bearer grant")
+			ctx.Request.Header.Set("x-bf-vk", "sk-bf-test")
+			ctx.Request.Header.Set("x-session-id", "only-in-telemetry")
+			ctx.Request.Header.Set("session-id", "untrusted")
+			if tc.mode == "duplicate" {
+				ctx.Request.Header.Add("x-zto-cache-affinity", "off")
+				ctx.Request.Header.Add("x-zto-cache-affinity", "thread")
+			} else if tc.mode != "" {
+				ctx.Request.Header.Set("x-zto-cache-affinity", tc.mode)
+			}
+			body := planBody[:len(planBody)-1] + `,"prompt_cache_key":"` + tc.key + `"}`
+			ctx.Request.SetBodyString(body)
+			bf := schemas.NewBifrostContext(context.Background(), schemas.NoDeadline)
+			h := map[string]string{"session-id": "untrusted", "thread-id": "untrusted", "x-client-request-id": "untrusted", "x-zto-cache-affinity": "untrusted"}
+			failure := prepareZtoPlan(&ctx, bf, "Bearer grant", h, "gpt-test", true)
+			if tc.invalid {
+				require.NotNil(t, failure)
+				require.Equal(t, 400, *failure.StatusCode)
+				return
+			}
+			require.Nil(t, failure)
+			require.Equal(t, body, string(ctx.Request.Body()))
+			want := map[string]string{"authorization": "Bearer grant", "content-type": "application/json", "accept": "text/event-stream"}
+			if tc.session != "" {
+				want["session-id"] = tc.session
+			}
+			if tc.thread {
+				want["thread-id"] = tc.session
+				want["x-client-request-id"] = tc.session
+			}
+			require.Equal(t, want, h)
+		})
+	}
+}
+
+func BenchmarkZtoPlanAffinity(b *testing.B) {
+	for _, size := range []int{8192, 330000} {
+		b.Run(fmt.Sprint(size), func(b *testing.B) {
+			var ctx fasthttp.RequestCtx
+			ctx.Request.Header.SetMethod("POST")
+			ctx.Request.Header.Set("Authorization", "Bearer grant")
+			ctx.Request.Header.Set("x-bf-vk", "sk-bf-test")
+			ctx.Request.SetBodyString(`{"input":[{"role":"developer","content":"` + strings.Repeat("A", size) + `"}],"model":"gpt-test","stream":true,"store":false,"prompt_cache_key":"` + ztoTestCacheKey + `"}`)
+			bf := schemas.NewBifrostContext(context.Background(), schemas.NoDeadline)
+			h := make(map[string]string)
+			for b.Loop() {
+				if prepareZtoPlan(&ctx, bf, "Bearer grant", h, "gpt-test", true) != nil {
+					b.Fatal("unexpected denial")
+				}
+			}
+		})
+	}
+}
 func BenchmarkZtoPlanPreparation(b *testing.B) {
 	var ctx fasthttp.RequestCtx
 	ctx.Request.Header.SetMethod("POST")
@@ -137,6 +213,9 @@ func (a planTLSAccount) GetConfigForProvider(schemas.ModelProvider) (*schemas.Pr
 
 func TestZtoPlanStreamTelemetry(t *testing.T) {
 	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("session-id") != ztoTestCacheKey || r.Header.Get("x-session-id") != "" || r.Header.Get("x-zto-cache-affinity") != "" || r.Header.Get("thread-id") != "" {
+			t.Error("unexpected affinity headers at upstream")
+		}
 		grant := r.Header.Get("Authorization")
 		if grant != "Bearer fixture" || r.Header.Get("x-bf-vk") != "" || r.URL.Path != "/v1/responses" {
 			t.Error("upstream received unexpected credentials or path")
@@ -164,7 +243,9 @@ data: {"type":"response.completed","response":{"id":"resp_1","model":"gpt-test",
 	ctx.Request.Header.Set("x-session-id", "test-session")
 	ctx.Request.Header.Set("x-bf-vk", "sk-bf-test")
 	ctx.Request.Header.Set("Authorization", "Bearer fixture")
-	ctx.Request.SetBodyString(planBody)
+	ctx.Request.Header.Set("session-id", "ignore-caller")
+	ctx.Request.Header.Set("x-zto-cache-affinity", "session")
+	ctx.Request.SetBodyString(planBody[:len(planBody)-1] + `,"prompt_cache_key":"` + ztoTestCacheKey + `"}`)
 	r.Handler(&ctx)
 	body := string(ctx.Response.Body())
 	require.Equal(t, 200, ctx.Response.StatusCode(), body)
