@@ -202,7 +202,9 @@ func captureAnthropicMountBody(t *testing.T, request *schemas.BifrostChatRequest
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, newAnthropicResponse())
+		if _, err := fmt.Fprint(w, newAnthropicResponse()); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	}))
 	defer server.Close()
 

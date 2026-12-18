@@ -18,23 +18,23 @@ import (
 // normalized (minimal→low; max preserved for kimi-k3 via supportsMaxReasoningEffort;
 // xhigh→high — a safe downgrade for K3, which 400s on xhigh).
 func (req *OpenAIChatRequest) applyKimiReasoning(capModel string) {
-	if req.ChatParameters.Reasoning == nil {
+	if req.Reasoning == nil {
 		return
 	}
 	if !isKimiK3Model(capModel) {
-		req.ChatParameters.Reasoning = nil
+		req.Reasoning = nil
 		return
 	}
-	if req.ChatParameters.Reasoning.Effort == nil {
+	if req.Reasoning.Effort == nil {
 		return
 	}
-	switch *req.ChatParameters.Reasoning.Effort {
+	switch *req.Reasoning.Effort {
 	case "none":
 		// K3 always thinks and 400s on "none" — drop the field so the model
 		// default applies instead of surfacing a vendor error.
-		req.ChatParameters.Reasoning = nil
+		req.Reasoning = nil
 	case "medium":
-		req.ChatParameters.Reasoning.Effort = schemas.Ptr("high")
+		req.Reasoning.Effort = schemas.Ptr("high")
 	}
 }
 
@@ -60,7 +60,7 @@ func isKimiK3Model(model string) bool {
 // minimal/none→low). GLM-4.x ignore or 400 the field; their thinking is
 // controlled via the `thinking` extra param instead.
 func (req *OpenAIChatRequest) applyZhipuReasoning(capModel string) {
-	if req.ChatParameters.Reasoning == nil {
+	if req.Reasoning == nil {
 		return
 	}
 	_, parsedModel := schemas.ParseModelString(capModel, schemas.Zhipu)
@@ -69,10 +69,10 @@ func (req *OpenAIChatRequest) applyZhipuReasoning(capModel string) {
 	}
 	modelLower := strings.ToLower(capModel)
 	if !isGLM52OrLater(modelLower) {
-		req.ChatParameters.Reasoning = nil
+		req.Reasoning = nil
 		return
 	}
-	effort := req.ChatParameters.Reasoning.Effort
+	effort := req.Reasoning.Effort
 	if effort == nil || !isGLM53OrLater(modelLower) {
 		return
 	}
@@ -80,12 +80,12 @@ func (req *OpenAIChatRequest) applyZhipuReasoning(capModel string) {
 	case "max", "high", "low":
 		// Already in GLM-5.3's accepted set.
 	case "xhigh":
-		req.ChatParameters.Reasoning.Effort = schemas.Ptr("max")
+		req.Reasoning.Effort = schemas.Ptr("max")
 	case "medium":
-		req.ChatParameters.Reasoning.Effort = schemas.Ptr("high")
+		req.Reasoning.Effort = schemas.Ptr("high")
 	default:
 		// "minimal", "none", and anything else legacy — the mildest tier.
-		req.ChatParameters.Reasoning.Effort = schemas.Ptr("low")
+		req.Reasoning.Effort = schemas.Ptr("low")
 	}
 }
 
@@ -98,11 +98,11 @@ func (req *OpenAIChatRequest) applyZhipuReasoning(capModel string) {
 // vendor-side auto-mapping. Every other model rejects the field — thinking there
 // is controlled via the enable_thinking / thinking_budget extra params instead.
 func (req *OpenAIChatRequest) applyAlibabaReasoning(capModel string) {
-	if req.ChatParameters.Reasoning == nil {
+	if req.Reasoning == nil {
 		return
 	}
 	if !isAlibabaReasoningEffortModel(capModel) {
-		req.ChatParameters.Reasoning = nil
+		req.Reasoning = nil
 	}
 }
 

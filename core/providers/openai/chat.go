@@ -231,11 +231,11 @@ func ToOpenAIChatRequest(ctx *schemas.BifrostContext, bifrostReq *schemas.Bifros
 	case schemas.Kimi:
 		// Kimi natively supports prediction and prompt_cache_key — the generic filter
 		// strips both, so preserve them.
-		prediction := openaiReq.ChatParameters.Prediction
-		promptCacheKey := openaiReq.ChatParameters.PromptCacheKey
+		prediction := openaiReq.Prediction
+		promptCacheKey := openaiReq.PromptCacheKey
 		openaiReq.filterOpenAISpecificParameters(caps)
-		openaiReq.ChatParameters.Prediction = prediction
-		openaiReq.ChatParameters.PromptCacheKey = promptCacheKey
+		openaiReq.Prediction = prediction
+		openaiReq.PromptCacheKey = promptCacheKey
 		// Reasoning content must be replayed verbatim on K-series assistant turns
 		// (Preserved Thinking), so do NOT strip reasoning here.
 		openaiReq.applyKimiReasoning(capModel)
@@ -417,7 +417,7 @@ func (req *OpenAIChatRequest) normalizeReasoningEffort(caps schemas.ModelCaps) {
 			if req.Provider != schemas.DeepSeek {
 				effort = normalizeReasoningEffort(req.Provider, caps, effort)
 			}
-			req.ChatParameters.Reasoning.Effort = schemas.Ptr(effort)
+			req.Reasoning.Effort = schemas.Ptr(effort)
 			// Clear max_tokens since OpenAI doesn't use it
 			req.ChatParameters.Reasoning.MaxTokens = nil
 		} else if req.ChatParameters.Reasoning.MaxTokens != nil {
@@ -435,9 +435,9 @@ func (req *OpenAIChatRequest) normalizeReasoningEffort(caps schemas.ModelCaps) {
 		// A model that always reasons rejects "none"; "minimal" normalizes to its lowest level.
 		// DeepSeek accepts "none" as a documented value, so leave it untouched there.
 		if req.Provider != schemas.DeepSeek {
-			if e := req.ChatParameters.Reasoning.Effort; e != nil && *e == schemas.ReasoningEffortNone &&
+			if e := req.Reasoning.Effort; e != nil && *e == schemas.ReasoningEffortNone &&
 				!caps.CanDisableReasoning(defaultCanDisableReasoning(caps.Model())) {
-				req.ChatParameters.Reasoning.Effort = schemas.Ptr(caps.NormalizeReasoningEffort(schemas.ReasoningEffortMinimal, defaultEffortControl(req.Provider, caps.Model())))
+				req.Reasoning.Effort = schemas.Ptr(caps.NormalizeReasoningEffort(schemas.ReasoningEffortMinimal, defaultEffortControl(req.Provider, caps.Model())))
 			}
 		}
 	}

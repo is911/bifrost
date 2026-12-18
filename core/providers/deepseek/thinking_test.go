@@ -479,7 +479,9 @@ func TestDeepSeekOpenAIEndpoint_ForwardsUltraEffort(t *testing.T) {
 		}
 		efforts = append(efforts, body["reasoning_effort"])
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, newOpenAIChatResponse())
+		if _, err := fmt.Fprint(w, newOpenAIChatResponse()); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	}))
 	defer server.Close()
 
@@ -571,7 +573,9 @@ func BenchmarkChatCompletion_DeepSeekExplicitReasoningControls(b *testing.B) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, newOpenAIChatResponse())
+		if _, err := fmt.Fprint(w, newOpenAIChatResponse()); err != nil {
+			b.Errorf("write response: %v", err)
+		}
 	}))
 	defer server.Close()
 

@@ -217,7 +217,7 @@ func BenchmarkToOpenAIChatRequest_DeepSeekReasoningEffort(b *testing.B) {
 // thinks) and "medium" maps to "high". Regression: effort "max" on kimi-k3 must
 // arrive as "max" (not silently downgraded to "high").
 func TestToOpenAIChatRequest_KimiReasoningRouting(t *testing.T) {
-	ctx, cancel := schemas.NewBifrostContextWithCancel(nil)
+	ctx, cancel := schemas.NewBifrostContextWithCancel(context.Background())
 	defer cancel()
 
 	tests := []struct {
@@ -256,14 +256,14 @@ func TestToOpenAIChatRequest_KimiReasoningRouting(t *testing.T) {
 			require.NotNil(t, out)
 
 			if tt.wantEffort == nil {
-				if out.ChatParameters.Reasoning != nil && out.ChatParameters.Reasoning.Effort != nil {
-					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.ChatParameters.Reasoning.Effort)
+				if out.Reasoning != nil && out.Reasoning.Effort != nil {
+					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.Reasoning.Effort)
 				}
 				return
 			}
-			require.NotNil(t, out.ChatParameters.Reasoning, "expected reasoning to be kept")
-			require.NotNil(t, out.ChatParameters.Reasoning.Effort, "expected effort to be kept")
-			require.Equal(t, *tt.wantEffort, *out.ChatParameters.Reasoning.Effort)
+			require.NotNil(t, out.Reasoning, "expected reasoning to be kept")
+			require.NotNil(t, out.Reasoning.Effort, "expected effort to be kept")
+			require.Equal(t, *tt.wantEffort, *out.Reasoning.Effort)
 		})
 	}
 }
@@ -271,7 +271,7 @@ func TestToOpenAIChatRequest_KimiReasoningRouting(t *testing.T) {
 // Kimi natively supports prediction and prompt_cache_key; the generic
 // OpenAI-specific filter would strip both, so the Kimi case must preserve them.
 func TestToOpenAIChatRequest_KimiPreservesPredictionAndCacheKey(t *testing.T) {
-	ctx, cancel := schemas.NewBifrostContextWithCancel(nil)
+	ctx, cancel := schemas.NewBifrostContextWithCancel(context.Background())
 	defer cancel()
 
 	prediction := &schemas.ChatPrediction{Type: "content", Content: "the capital of France is"}
@@ -292,11 +292,11 @@ func TestToOpenAIChatRequest_KimiPreservesPredictionAndCacheKey(t *testing.T) {
 		},
 	})
 	require.NotNil(t, out)
-	require.Same(t, prediction, out.ChatParameters.Prediction, "prediction must survive the Kimi case")
-	require.NotNil(t, out.ChatParameters.PromptCacheKey)
-	require.Equal(t, cacheKey, *out.ChatParameters.PromptCacheKey)
-	require.NotNil(t, out.ChatParameters.SafetyIdentifier, "safety_identifier is first-class and must pass through")
-	require.Equal(t, safety, *out.ChatParameters.SafetyIdentifier)
+	require.Same(t, prediction, out.Prediction, "prediction must survive the Kimi case")
+	require.NotNil(t, out.PromptCacheKey)
+	require.Equal(t, cacheKey, *out.PromptCacheKey)
+	require.NotNil(t, out.SafetyIdentifier, "safety_identifier is first-class and must pass through")
+	require.Equal(t, safety, *out.SafetyIdentifier)
 }
 
 // Zhipu keeps reasoning_effort only for GLM-5.2+ (full enum, incl. the Coding
@@ -304,7 +304,7 @@ func TestToOpenAIChatRequest_KimiPreservesPredictionAndCacheKey(t *testing.T) {
 // the field. The 5.2+ family is version-floored, so future revisions
 // (glm-5.3, glm-5.5, ...) are covered on day one.
 func TestToOpenAIChatRequest_ZhipuReasoningRouting(t *testing.T) {
-	ctx, cancel := schemas.NewBifrostContextWithCancel(nil)
+	ctx, cancel := schemas.NewBifrostContextWithCancel(context.Background())
 	defer cancel()
 
 	tests := []struct {
@@ -348,14 +348,14 @@ func TestToOpenAIChatRequest_ZhipuReasoningRouting(t *testing.T) {
 			require.NotNil(t, out)
 
 			if tt.wantEffort == nil {
-				if out.ChatParameters.Reasoning != nil && out.ChatParameters.Reasoning.Effort != nil {
-					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.ChatParameters.Reasoning.Effort)
+				if out.Reasoning != nil && out.Reasoning.Effort != nil {
+					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.Reasoning.Effort)
 				}
 				return
 			}
-			require.NotNil(t, out.ChatParameters.Reasoning, "expected reasoning to be kept")
-			require.NotNil(t, out.ChatParameters.Reasoning.Effort, "expected effort to be kept")
-			require.Equal(t, *tt.wantEffort, *out.ChatParameters.Reasoning.Effort)
+			require.NotNil(t, out.Reasoning, "expected reasoning to be kept")
+			require.NotNil(t, out.Reasoning.Effort, "expected effort to be kept")
+			require.Equal(t, *tt.wantEffort, *out.Reasoning.Effort)
 		})
 	}
 }
@@ -368,7 +368,7 @@ func TestToOpenAIChatRequest_ZhipuReasoningRouting(t *testing.T) {
 // forwards xhigh verbatim and clamps max down to xhigh via the shared
 // normalizer.
 func TestToOpenAIChatRequest_AlibabaReasoningRouting(t *testing.T) {
-	ctx, cancel := schemas.NewBifrostContextWithCancel(nil)
+	ctx, cancel := schemas.NewBifrostContextWithCancel(context.Background())
 	defer cancel()
 
 	tests := []struct {
@@ -413,14 +413,14 @@ func TestToOpenAIChatRequest_AlibabaReasoningRouting(t *testing.T) {
 			require.NotNil(t, out)
 
 			if tt.wantEffort == nil {
-				if out.ChatParameters.Reasoning != nil && out.ChatParameters.Reasoning.Effort != nil {
-					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.ChatParameters.Reasoning.Effort)
+				if out.Reasoning != nil && out.Reasoning.Effort != nil {
+					t.Fatalf("expected reasoning to be stripped, got effort %q", *out.Reasoning.Effort)
 				}
 				return
 			}
-			require.NotNil(t, out.ChatParameters.Reasoning, "expected reasoning to be kept")
-			require.NotNil(t, out.ChatParameters.Reasoning.Effort, "expected effort to be kept")
-			require.Equal(t, *tt.wantEffort, *out.ChatParameters.Reasoning.Effort)
+			require.NotNil(t, out.Reasoning, "expected reasoning to be kept")
+			require.NotNil(t, out.Reasoning.Effort, "expected effort to be kept")
+			require.Equal(t, *tt.wantEffort, *out.Reasoning.Effort)
 		})
 	}
 }
