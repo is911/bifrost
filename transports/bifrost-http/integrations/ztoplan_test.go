@@ -223,10 +223,12 @@ func TestZtoPlanStreamTelemetry(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		io.WriteString(w, `event: response.completed
+		if _, err := io.WriteString(w, `event: response.completed
 data: {"type":"response.completed","response":{"id":"resp_1","model":"gpt-test","usage":{"input_tokens":11,"output_tokens":5,"total_tokens":16,"output_tokens_details":{"reasoning_tokens":3}}}}
 
-`)
+`); err != nil {
+			t.Errorf("write event: %v", err)
+		}
 	}))
 	defer upstream.Close()
 	account := planTLSAccount{cert: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: upstream.Certificate().Raw}))}

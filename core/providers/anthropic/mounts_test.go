@@ -476,9 +476,9 @@ func TestAlibabaAnthropicMount_OpenAIDialectResponsesEffort(t *testing.T) {
 
 			out := openai.ToOpenAIResponsesRequest(ctx, bifrostReq)
 			require.NotNil(t, out)
-			require.NotNil(t, out.ResponsesParameters.Reasoning, "reasoning was dropped on the alibaba responses path")
-			require.NotNil(t, out.ResponsesParameters.Reasoning.Effort)
-			assert.Equal(t, tc.want, *out.ResponsesParameters.Reasoning.Effort)
+			require.NotNil(t, out.Reasoning, "reasoning was dropped on the alibaba responses path")
+			require.NotNil(t, out.Reasoning.Effort)
+			assert.Equal(t, tc.want, *out.Reasoning.Effort)
 		})
 	}
 }
