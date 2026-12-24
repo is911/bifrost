@@ -19,6 +19,14 @@ say() { printf '\n== %s\n' "$*"; }
 clean() { [ -z "$(git status --porcelain --untracked-files=no)" ]; }
 slug() { git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'; }
 guarded() { grep -q sqliteAutoVacuumMaxBytes framework/logstore/sqlite.go; }
+# The ZTO plan route may override the provider host only through the fixed destination
+# helper; transport tests alone do not reach that core check.
+zto_guarded() {
+	grep -Fq 'req.UpstreamURL != "" && !ztoPlanDestination(ctx, req)' core/passthroughdefault.go &&
+		grep -Fq 'func ztoPlanDestination(' core/ztoplan.go &&
+		grep -Fq 'const ztoPlanUpstreamURL = "https://api.openai.com"' core/ztoplan.go &&
+		grep -Fq 'func TestZtoPlanDestination(' core/ztoplan_test.go
+}
 
 fetch() {
 	git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/maximhq/bifrost.git
@@ -176,6 +184,10 @@ check() {
 		die "the guard's test is gone. Do not deploy this."
 	(cd framework && go test -count=1 -run '^TestSQLiteAutoVacuum' ./logstore) || die "the guard's test failed. Do not deploy this."
 
+	say "Guard the ZTO plan destination exception"
+	zto_guarded || die "core passthrough admission lost the ZTO plan destination check. Do not deploy this."
+	(cd core && go test -count=1 -run '^TestZtoPlanDestination$' .) || die "the ZTO plan destination test failed. Do not deploy this."
+
 	say "Build"
 	for module in core framework transports; do
 		(cd "$module" && go build ./...) || die "$module does not build"
@@ -240,6 +252,7 @@ ship() {
 	esac
 	clean || die "commit your changes first"
 	guarded || die "the guard against rewriting a large logs.db is missing. Do not deploy this."
+	zto_guarded || die "the ZTO plan destination check is missing. Do not deploy this."
 	git fetch --quiet --no-tags origin dev
 	old="$(git rev-parse origin/dev)"
 	new="$(git rev-parse HEAD)"

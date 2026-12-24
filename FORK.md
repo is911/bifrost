@@ -87,3 +87,10 @@ If the changelog commit conflicts, keep both sides' lines.
 `framework/logstore/sqlite.go` skips the `VACUUM` for large databases. Without that guard, booting
 rewrites the whole `logs.db` on a disk the server shares with other apps. `fork/update.sh` refuses
 to ship a build without it; do not deploy a ref that lacks it by hand.
+
+The `fork(zto)` route admits a virtual-key host override only for `GET /v1/models` and
+`POST /v1/responses` to its fixed `https://api.openai.com` destination, through the call to
+`ztoPlanDestination` in `core/passthroughdefault.go`. Transport tests can still pass without
+reaching that core admission check. `fork/update.sh` refuses to ship when the call, helper,
+fixed host or `TestZtoPlanDestination` is missing, and its check runs that core test; do not
+deploy a ref that lacks it by hand.

@@ -161,7 +161,7 @@ func passthroughVirtualKeyForbidden(ctx *schemas.BifrostContext, req *schemas.Bi
 		return "the path must start with /"
 	case passthroughCarriesMethodOverride(ctx, req):
 		return "remove the method override header, which would run another operation than the one checked"
-	case req.UpstreamURL != "":
+	case req.UpstreamURL != "" && !ztoPlanDestination(ctx, req):
 		return "remove the upstream host override; virtual keys reach only the provider's configured host"
 	}
 	return ""
